@@ -1,0 +1,65 @@
+scalar Time
+
+type User {
+  id: ID!
+  name: String!
+  email: String!
+  password: String!
+  createdAt: Time!
+  updatedAt: Time!
+}
+
+type Friendship {
+  id: ID!
+  userId: ID!
+  FriendID: ID!
+  createdAt: Time!
+  updatedAt: Time!
+}
+
+type Post {
+  id: ID!
+  content: String!
+  userId: ID!
+  createdAt: Time!
+  updatedAt: Time!
+}
+
+
+type Query {
+  listUsers: [User!]!
+  getUser(id: ID!): User
+  getUserFriends(id: ID!): [User]
+  getPosts:[Post]
+  getUserPosts(userId: ID!): [Post]
+}
+
+input UpdateUserInput {
+  id: ID!
+  name: String!
+  email: String!
+  password: String!
+
+}
+type DeleteResponse {
+  id: ID!
+  success: Boolean!
+  message: String!
+}
+
+type DeleteFriendshipResp {
+  FriendID: ID!
+  userId: ID!
+  success: Boolean!
+  message: String!
+}
+
+type Mutation {
+  createUser(name: String!, email: String!, password: String!): User!
+  updateUser(input: UpdateUserInput): User!
+  deleteUser(id: ID!): DeleteResponse
+  CreateFriendship(userId: String!, FriendID: String!): Friendship!
+  DeleteFriendShip(userId: String!, FriendID: String!): DeleteFriendshipResp
+  CreatePost(id: ID!,userId: String!, content: String!): Post!
+  DeletePost(id: ID!): DeleteResponse
+}

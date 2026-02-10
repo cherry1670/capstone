@@ -1,0 +1,20 @@
+schema:
+  - src/graph/*.graphqls
+
+exec:
+  filename: src/graph/generated.go
+  package: graph
+
+models:
+  Time:
+    model:
+      - capstone/src/graph/scalars.Time
+
+model:
+  filename: src/graph/model/models_gen.go
+  package: model
+
+resolver:
+  layout: follow-schema
+  dir: src/graph
+  package: graph
