@@ -104,27 +104,157 @@ func (r *mutationResolver) UpdateUser(ctx context.Context, input *model.UpdateUs
 
 // DeleteUser is the resolver for the deleteUser field.
 func (r *mutationResolver) DeleteUser(ctx context.Context, id string) (*model.DeleteResponse, error) {
-	panic(fmt.Errorf("not implemented: DeleteUser - deleteUser"))
+	db, err := r.GetSQLDB()
+	if err != nil {
+		return nil, err
+	}
+	user, err := (*queryResolver)(r).GetUser(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("Error fetching user from database: %v", err)
+	}
+	if user == nil {
+		return nil, fmt.Errorf("User with ID %s not found", id)
+	}
+	res, err := db.Exec("DELETE FROM users WHERE id = $1", id)
+	if err != nil {
+		return nil, fmt.Errorf("Error deleting user from database: %v", err)
+	}
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return nil, fmt.Errorf("Error deleting user from database: %v", err)
+	}
+	if rowsAffected == 0 {
+		return nil, fmt.Errorf("No rows affected when deleting user from database")
+	}
+
+	return &model.DeleteResponse{
+		ID:      id,
+		Success: true,
+		Message: "User deleted successfully",
+	}, nil
 }
 
 // CreateFriendship is the resolver for the CreateFriendship field.
 func (r *mutationResolver) CreateFriendship(ctx context.Context, userID string, friendID string) (*model.Friendship, error) {
-	panic(fmt.Errorf("not implemented: CreateFriendship - CreateFriendship"))
+	if userID == friendID {
+		return nil, fmt.Errorf("Cannot create friendship with oneself")
+	}
+	db, err := r.GetSQLDB()
+	if err != nil {
+		return nil, fmt.Errorf("Error getting database connection: %v", err)
+	}
+	res, err := db.Query("SELECT id FROM friendships WHERE (user_id = $1 AND friend_id = $2)", userID, friendID)
+	if err != nil {
+		return nil, fmt.Errorf("Error checking for existing friendship: %v", err)
+	}
+	defer res.Close()
+	if res.Next() {
+		return nil, fmt.Errorf("Friendship between user %s and user %s already exists", userID, friendID)
+	}
+	newID := uuid.New().String()
+	log.Printf("Generated new friendship ID: %s", newID)
+	resp, err := db.Exec("INSERT INTO friendships (id, user_id, friend_id) VALUES ($1, $2, $3)", newID, userID, friendID)
+	if err != nil {
+		return nil, fmt.Errorf("Error inserting friendship into database: %v", err)
+	}
+	resRowsAffected, err := resp.RowsAffected()
+	if err != nil {
+		return nil, fmt.Errorf("Error inserting friendship into database: %v", err)
+	}
+	if resRowsAffected == 0 {
+		return nil, fmt.Errorf("No rows affected when inserting friendship into database")
+	}
+
+	return &model.Friendship{
+		ID:       newID,
+		UserID:   userID,
+		FriendID: friendID,
+	}, nil
 }
 
 // DeleteFriendShip is the resolver for the DeleteFriendShip field.
 func (r *mutationResolver) DeleteFriendShip(ctx context.Context, userID string, friendID string) (*model.DeleteFriendshipResp, error) {
-	panic(fmt.Errorf("not implemented: DeleteFriendShip - DeleteFriendShip"))
+	db, err := r.GetSQLDB()
+	if err != nil {
+		return nil, fmt.Errorf("Error getting database connection: %v", err)
+	}
+	res, err := db.Exec("DELETE FROM friendships WHERE (user_id = $1 AND friend_id = $2) ", userID, friendID)
+	if err != nil {
+		return nil, fmt.Errorf("Error deleting friendship from database: %v", err)
+	}
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return nil, fmt.Errorf("Error deleting friendship from database: %v", err)
+	}
+	if rowsAffected == 0 {
+		return nil, fmt.Errorf("No rows affected when deleting friendship from database")
+	}
+
+	return &model.DeleteFriendshipResp{
+		UserID:   userID,
+		FriendID: friendID,
+		Success:  true,
+		Message:  "Friendship deleted successfully",
+	}, nil
 }
 
 // CreatePost is the resolver for the CreatePost field.
-func (r *mutationResolver) CreatePost(ctx context.Context, id string, userID string, content string) (*model.Post, error) {
-	panic(fmt.Errorf("not implemented: CreatePost - CreatePost"))
+func (r *mutationResolver) CreatePost(ctx context.Context, userID string, content string) (*model.Post, error) {
+	db, err := r.GetSQLDB()
+	if err != nil {
+		return nil, fmt.Errorf("Error gettign database connection %v", err)
+	}
+	newID := uuid.New().String()
+	log.Printf("Generated new post ID: %s", newID)
+	resp, err := db.Exec("INSERT INTO posts (id, user_id, content) VALUES ($1, $2, $3)", newID, userID, content)
+	if err != nil {
+		return nil, fmt.Errorf("Error inserting post into database: %v", err)
+	}
+	rowsAffected, err := resp.RowsAffected()
+	if err != nil {
+		return nil, fmt.Errorf("Error inserting post into database: %v", err)
+	}
+	if rowsAffected == 0 {
+		return nil, fmt.Errorf("No rows affected when inserting post into database")
+	}
+
+	return &model.Post{
+		ID:      newID,
+		UserID:  userID,
+		Content: content,
+	}, nil
 }
 
 // DeletePost is the resolver for the DeletePost field.
 func (r *mutationResolver) DeletePost(ctx context.Context, id string) (*model.DeleteResponse, error) {
-	panic(fmt.Errorf("not implemented: DeletePost - DeletePost"))
+	db, err := r.GetSQLDB()
+	if err != nil {
+		return nil, fmt.Errorf("Error getting database connection: %v", err)
+	}
+	post, err := db.Query("SELECT * FROM posts WHERE id = $1", id)
+	if err != nil {
+		return nil, fmt.Errorf("Error fetching post from database: %v", err)
+	}
+	if !post.Next() {
+		return nil, fmt.Errorf("Post with ID %s not found", id)
+	}
+	res, err := db.Exec("DELETE FROM posts WHERE id = $1", id)
+	if err != nil {
+		return nil, fmt.Errorf("Error deleting post from database: %v", err)
+	}
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return nil, fmt.Errorf("Error deleting post from database: %v", err)
+	}
+	if rowsAffected == 0 {
+		return nil, fmt.Errorf("No rows affected when deleting post from database")
+	}
+
+	return &model.DeleteResponse{
+		ID:      id,
+		Success: true,
+		Message: "Post deleted successfully",
+	}, nil
 }
 
 // ListUsers is the resolver for the listUsers field.
@@ -150,22 +280,91 @@ func (r *queryResolver) ListUsers(ctx context.Context) ([]*model.User, error) {
 
 // GetUser is the resolver for the getUser field.
 func (r *queryResolver) GetUser(ctx context.Context, id string) (*model.User, error) {
-	panic(fmt.Errorf("not implemented: GetUser - getUser"))
+	db, err := r.GetSQLDB() // Pass the actual config here
+	if err != nil {
+		return nil, fmt.Errorf("Error getting database connection: %v", err)
+	}
+	user := &model.User{}
+	err = db.QueryRow("SELECT id, name, email FROM users WHERE id = $1", id).Scan(&user.ID, &user.Name, &user.Email)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("User with ID %s not found", id)
+		}
+		return nil, fmt.Errorf("Error fetching user from database: %v", err)
+	}
+	return user, nil
 }
 
 // GetUserFriends is the resolver for the getUserFriends field.
 func (r *queryResolver) GetUserFriends(ctx context.Context, id string) ([]*model.User, error) {
-	panic(fmt.Errorf("not implemented: GetUserFriends - getUserFriends"))
+	db, err := r.GetSQLDB() // Pass the actual config here
+	if err != nil {
+		return nil, fmt.Errorf("Error getting database connection: %v", err)
+	}
+	rows, err := db.Query("select friend_id from Friendships where user_id = $1", id)
+	if err != nil {
+		return nil, fmt.Errorf("Error fetching user friends from database: %v", err)
+	}
+	friendIDs := []string{}
+	for rows.Next() {
+		var friendID string
+		if err := rows.Scan(&friendID); err != nil {
+			return nil, fmt.Errorf("Error scanning friend ID from database: %v", err)
+		}
+		friendIDs = append(friendIDs, friendID)
+	}
+	users := []*model.User{}
+	for _, friendID := range friendIDs {
+		user, err := r.GetUser(ctx, friendID)
+		if err != nil {
+			return nil, fmt.Errorf("Error fetching user with ID %s: %v", friendID, err)
+		}
+		users = append(users, user)
+	}
+	return users, nil
 }
 
 // GetPosts is the resolver for the getPosts field.
 func (r *queryResolver) GetPosts(ctx context.Context) ([]*model.Post, error) {
-	panic(fmt.Errorf("not implemented: GetPosts - getPosts"))
+	db, err := r.GetSQLDB()
+	rows, err := db.Query("SELECT id, content, user_id FROM posts")
+	if err != nil {
+		return nil, fmt.Errorf("Error fetching posts from database: %v", err)
+	}
+	posts := []*model.Post{}
+	for rows.Next() {
+		var post model.Post
+		if err := rows.Scan(&post.ID, &post.Content, &post.UserID); err != nil {
+			return nil, fmt.Errorf("Error scanning post from database: %v", err)
+		}
+		posts = append(posts, &post)
+	}
+	return posts, nil
 }
 
 // GetUserPosts is the resolver for the getUserPosts field.
 func (r *queryResolver) GetUserPosts(ctx context.Context, userID string) ([]*model.Post, error) {
-	panic(fmt.Errorf("not implemented: GetUserPosts - getUserPosts"))
+	db, err := r.GetSQLDB()
+	if err != nil {
+		return nil, fmt.Errorf("Error gettign connection %v", err)
+	}
+	rows, err := db.Query("select id, content, user_id from posts where user_id =$1", userID)
+	if err != nil {
+		return nil, fmt.Errorf("error getting the list og user posts %v", err)
+
+	}
+	posts := []*model.Post{}
+	for rows.Next() {
+		var post model.Post
+		if err := rows.Scan(&post.ID, &post.Content, &post.UserID); err != nil {
+			return nil, fmt.Errorf("Error scanning post from database: %v", err)
+		}
+		fmt.Println(post)
+		posts = append(posts, &post)
+	}
+	fmt.Println(posts)
+	fmt.Println("Posts retrieved successfully for user ID %s", userID)
+	return posts, nil
 }
 
 // Mutation returns MutationResolver implementation.
@@ -176,3 +375,31 @@ func (r *Resolver) Query() QueryResolver { return &queryResolver{r} }
 
 type mutationResolver struct{ *Resolver }
 type queryResolver struct{ *Resolver }
+
+// !!! WARNING !!!
+// The code below was going to be deleted when updating resolvers. It has been copied here so you have
+// one last chance to move it out of harms way if you want. There are two reasons this happens:
+//  - When renaming or deleting a resolver the old code will be put in here. You can safely delete
+//    it when you're done.
+//  - You have helper methods in this file. Move them out to keep these resolver files clean.
+/*
+func (r *Resolver) GetSQLDB() (*sql.DB, error) {
+	var err error
+	r.Config, err = config.LoadConfig()
+	if err != nil {
+		return nil, fmt.Errorf("Error loading config: %v", err)
+	}
+	fmt.Printf("Config loaded: %+v\n", r.Config)
+
+	db, err := database.GetDB(r.Config)
+	if err != nil {
+		return nil, fmt.Errorf("Error getting database connection: %v", err)
+	}
+	sqldb, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("Error getting database connection: %v", err)
+	}
+	r.DB = sqldb
+	return sqldb, nil
+}
+*/

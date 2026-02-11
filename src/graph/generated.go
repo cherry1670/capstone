@@ -72,7 +72,7 @@ type ComplexityRoot struct {
 
 	Mutation struct {
 		CreateFriendship func(childComplexity int, userID string, friendID string) int
-		CreatePost       func(childComplexity int, id string, userID string, content string) int
+		CreatePost       func(childComplexity int, userID string, content string) int
 		CreateUser       func(childComplexity int, name string, email string, password string) int
 		DeleteFriendShip func(childComplexity int, userID string, friendID string) int
 		DeletePost       func(childComplexity int, id string) int
@@ -112,7 +112,7 @@ type MutationResolver interface {
 	DeleteUser(ctx context.Context, id string) (*model.DeleteResponse, error)
 	CreateFriendship(ctx context.Context, userID string, friendID string) (*model.Friendship, error)
 	DeleteFriendShip(ctx context.Context, userID string, friendID string) (*model.DeleteFriendshipResp, error)
-	CreatePost(ctx context.Context, id string, userID string, content string) (*model.Post, error)
+	CreatePost(ctx context.Context, userID string, content string) (*model.Post, error)
 	DeletePost(ctx context.Context, id string) (*model.DeleteResponse, error)
 }
 type QueryResolver interface {
@@ -238,7 +238,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.complexity.Mutation.CreatePost(childComplexity, args["id"].(string), args["userId"].(string), args["content"].(string)), true
+		return e.complexity.Mutation.CreatePost(childComplexity, args["userId"].(string), args["content"].(string)), true
 	case "Mutation.createUser":
 		if e.complexity.Mutation.CreateUser == nil {
 			break
@@ -553,21 +553,16 @@ func (ec *executionContext) field_Mutation_CreateFriendship_args(ctx context.Con
 func (ec *executionContext) field_Mutation_CreatePost_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId", ec.unmarshalNString2string)
 	if err != nil {
 		return nil, err
 	}
-	args["id"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "userId", ec.unmarshalNString2string)
+	args["userId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "content", ec.unmarshalNString2string)
 	if err != nil {
 		return nil, err
 	}
-	args["userId"] = arg1
-	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "content", ec.unmarshalNString2string)
-	if err != nil {
-		return nil, err
-	}
-	args["content"] = arg2
+	args["content"] = arg1
 	return args, nil
 }
 
@@ -1356,7 +1351,7 @@ func (ec *executionContext) _Mutation_CreatePost(ctx context.Context, field grap
 		ec.fieldContext_Mutation_CreatePost,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().CreatePost(ctx, fc.Args["id"].(string), fc.Args["userId"].(string), fc.Args["content"].(string))
+			return ec.resolvers.Mutation().CreatePost(ctx, fc.Args["userId"].(string), fc.Args["content"].(string))
 		},
 		nil,
 		ec.marshalNPost2ᚖcapstoneᚋsrcᚋgraphᚋmodelᚐPost,

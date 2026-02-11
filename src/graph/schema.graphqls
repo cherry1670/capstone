@@ -60,6 +60,6 @@ type Mutation {
   deleteUser(id: ID!): DeleteResponse
   CreateFriendship(userId: String!, FriendID: String!): Friendship!
   DeleteFriendShip(userId: String!, FriendID: String!): DeleteFriendshipResp
-  CreatePost(id: ID!,userId: String!, content: String!): Post!
+  CreatePost(userId: String!, content: String!): Post!
   DeletePost(id: ID!): DeleteResponse
 }
